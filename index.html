@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-11-24.1">
+<meta name="app-ver" content="2026-11-30.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -275,7 +275,8 @@ function navCel(on) {
   if (S.user.supervisa) it.push(['sup', 'Supervisión']);
   const nav = '<nav class="nav" style="margin-top:0;grid-template-columns:repeat(' + it.length + ',minmax(0,1fr))">' + it.map(x => '<a href="#" data-go="' + x[0] + '" class="' + (x[0] === on ? 'on' : '') + '">' + x[1] + '</a>').join('') + '</nav>';
   const btn = S.user.ubica ? '<button class="btn block" data-act="nuevaUbicacion" style="border:1.5px solid var(--accent);color:var(--accent);background:#fff">' + ICO.pin + ' Nueva ubicación de obra</button>' : '';
-  return '<div style="margin-top:auto;display:grid;gap:8px;padding-top:8px">' + btn + nav + '</div>';
+  const cert = on === 'fichar' ? '<button class="btn block" data-go="horas" data-p=\'{"cert":1}\'>🩺 Cargar certificado médico</button>' : '';
+  return '<div style="margin-top:auto;display:grid;gap:8px;padding-top:8px">' + cert + btn + nav + '</div>';
 }
 function deskHeader() {
   const it = [['planilla', 'Planilla resumen'], ['personas', 'Personas']];
@@ -905,7 +906,7 @@ V.horas = async function (p) {
     const t = r.totales;
     const dias = r.dias.length ? r.dias.map(d => {
       const tot = d.normales + d.al50 + d.al100;
-      const det = [d.normales ? num(d.normales) + ' normales' : '', d.al50 ? num(d.al50) + ' al 50 %' : '', d.al100 ? num(d.al100) + ' al 100 %' : ''].filter(Boolean).join(' · ');
+      const det = [d.normales ? num(d.normales) + ' normales' : '', d.al50 ? num(d.al50) + ' al 50 %' : '', d.al100 ? num(d.al100) + ' al 100 %' : '', d.nocturnas ? num(d.nocturnas) + ' nocturnas' : ''].filter(Boolean).join(' · ');
       const av = d.avisos.map(a => '<div class="xs" style="color:' + (/autorizadas por/.test(a) ? 'var(--green-text)' : /pendiente|Falta|rechazada|no autorizadas/.test(a) ? 'var(--amber-text)' : 'var(--muted)') + '">' + esc(a) + '</div>').join('');
       const sp = d.sinPedir > 0 ? '<div class="xs" style="color:var(--amber-text)">' + num(d.sinPedir) + ' h fuera del horario sin pedir: no suman</div>' + (d.puedePedir ? '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-start">' + partesExtra(d.sinPedir, d.spAnt, d.spExt).map(x => '<button class="btn sm" data-act="pedirExtra" data-f="' + esc(d.fecha) + '" data-h="' + x.h + '" data-tipos="' + x.t + '">' + (x.t === 'anticipado' ? 'Pedir llegada anticipada' : x.t === 'extra' ? 'Pedir horas después del horario' : 'Pedir autorización') + ' (' + num(x.h) + ' h)</button>').join('') + '</div>' : '') : '';
       const ta = d.tarde > 0 ? '<div class="xs" style="color:var(--amber-text)">Llegada tarde: ' + d.tarde + ' min (la jornada empieza a las ' + esc(d.inicio || '') + ')' + (d.tardeJustif === 'pendiente' ? ' · comprobante enviado, falta que lo apruebe el supervisor' : d.tardeJustif === 'aprobada' ? ' · justificada' : d.tardeJustif === 'rechazada' ? ' · comprobante rechazado' : '') + '</div>' + (d.puedeTarde ? '<div class="stack" style="gap:8px"><button class="btn sm" style="align-self:flex-start" data-act="taAbrir" data-f="' + esc(d.fecha) + '">📎 Cargar comprobante de llegada tarde</button></div>' : '') : '';
@@ -915,10 +916,53 @@ V.horas = async function (p) {
     shell('<div class="row"><button class="btn sm" data-go="horas" data-p=\'{"mes":"' + prev + '"}\' aria-label="Mes anterior">‹</button><h1 class="h-display t-l">MIS HORAS · ' + MESES[m - 1].toUpperCase() + '</h1><button class="btn sm" data-go="horas" data-p=\'{"mes":"' + next + '"}\' aria-label="Mes siguiente">›</button></div>' +
       '<span class="small muted">Cuentan las horas dentro del horario de la obra, con el almuerzo descontado. Si llegaste antes o te quedaste después, pedí la autorización: suman solo si la aprueban.</span>' +
       '<div class="grid3"><div class="kpi"><span class="xs muted">Normales</span><b>' + num(t.normales) + '</b></div><div class="kpi"><span class="xs muted">Al 50 %</span><b style="color:var(--accent)">' + num(t.al50) + '</b></div><div class="kpi"><span class="xs muted">Al 100 %</span><b style="color:#B57F00">' + num(t.al100) + '</b></div></div>' +
+      (t.nocturnas ? '<div class="small muted">Nocturnas (entre las 21 y las 6 h): <b>' + num(t.nocturnas) + ' h</b>, ya incluidas en las de arriba.</div>' : '') +
+      certHtml(r.certs || []) +
       (t.pendientes ? '<div class="card warn small">Tenés ' + num(t.pendientes) + ' h esperando autorización. Si no se autorizan, no suman.</div>' : '') +
       '<div class="stack" style="gap:8px">' + dias + '</div>' +
       '<a href="#" data-act="pedirPin" class="center small">Pedir cambio de PIN a Gerencia</a>', 'horas');
+    if (p && p.cert) { const b = $('[data-act="ceAbrir"]'); if (b) ACT.ceAbrir(b); }
   } catch (e) { errorBox(e.message, 'horas', 'horas'); }
+};
+/* Certificado médico: el empleado carga la foto y los días; RRHH o Gerencia lo aprueba. */
+const CE_EST = { pendiente: ['Pendiente de revisión', 'var(--amber-text)'], aprobado: ['Aprobado', 'var(--green-text)'], rechazado: ['Rechazado', 'var(--red)'] };
+function ceRango(c) { return fechaCorta(c.desde) + (c.hasta !== c.desde ? ' al ' + fechaCorta(c.hasta) : '') + ' · ' + c.dias + (c.dias === 1 ? ' día' : ' días'); }
+function certHtml(certs) {
+  const l = certs.map(c => { const e = CE_EST[c.estado] || [c.estado, 'var(--muted)']; return '<div class="xs">' + esc(ceRango(c)) + ' · <b style="color:' + e[1] + '">' + e[0] + '</b>' + (c.nota ? ' · ' + esc(c.nota) : '') + '</div>'; }).join('');
+  return '<div class="card stack" id="ceBox" style="gap:8px"><b>🩺 Certificado médico</b>' +
+    '<span class="small muted">Si faltaste por enfermedad, cargá la foto del certificado. RRHH lo revisa: los días aprobados se pagan, pero se pierde el presentismo.</span>' + l +
+    '<button class="btn block" data-act="ceAbrir" style="min-height:52px;font-weight:700">📎 CARGAR CERTIFICADO MÉDICO</button></div>';
+}
+ACT.ceAbrir = function (b) {
+  const box = $('#ceBox'), hoy = hoyISO();
+  b.outerHTML = '<div class="stack" id="ceForm" style="gap:10px">' +
+    '<label class="btn block" style="position:relative;overflow:hidden;min-height:52px">📷 SACAR O ELEGIR FOTO DEL CERTIFICADO<input type="file" id="ceFile" accept="image/*" capture="environment" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>' +
+    '<img id="cePrev" alt="Certificado" style="display:none;max-height:260px;object-fit:contain;border-radius:10px;background:#000">' +
+    '<div class="grid2"><label class="f">Desde<input class="inp" type="date" id="ceD" value="' + hoy + '" max="' + isoMas(30) + '"></label><label class="f">Hasta<input class="inp" type="date" id="ceH" value="' + hoy + '" max="' + isoMas(30) + '"></label></div>' +
+    '<input class="inp" id="ceM" maxlength="200" placeholder="Comentario (opcional)">' +
+    '<button class="btn block ok" data-act="ceEnviar" style="min-height:54px;font-weight:700">ENVIAR CERTIFICADO</button></div>';
+  S.ceFoto = '';
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+};
+function isoMas(n) { const d = new Date(Date.now() + n * 864e5); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+document.addEventListener('change', e => { if (e.target && e.target.id === 'ceFile') ACT.ceFoto(e.target); });
+ACT.ceFoto = async function (inp) {
+  const f = inp.files && inp.files[0];
+  if (!f) return;
+  try { S.ceFoto = await achicarFoto(f, 1600); const im = $('#cePrev'); im.src = S.ceFoto; im.style.display = ''; }
+  catch (e) { toast(e.message); }
+};
+ACT.ceEnviar = async function (b) {
+  const d = $('#ceD').value, h = $('#ceH').value || d;
+  if (!S.ceFoto) return toast('Sacale una foto al certificado.');
+  if (!d || h < d) return toast('Revisá los días del certificado.');
+  b.disabled = true; b.textContent = 'ENVIANDO…';
+  try {
+    const r = await api('certSubir', { desde: d, hasta: h, motivo: $('#ceM').value.trim(), foto: S.ceFoto.split(',')[1] });
+    S.ceFoto = '';
+    toast('Certificado enviado a RRHH (' + r.dias + (r.dias === 1 ? ' día' : ' días') + ').', 5000);
+    go('horas');
+  } catch (e) { toast(e.message, 6000); b.disabled = false; b.textContent = 'ENVIAR CERTIFICADO'; }
 };
 ACT.pedirExtra = async function (b) {
   const corrido = b.dataset.t === 'corrido';
@@ -1730,8 +1774,8 @@ V.consultas = async function () {
   const q = S.cq;
   cargando('Cargando…', MODO === 'celular' ? 'sup' : undefined);
   try {
-    const r = await api('consulta', q.legajo ? { legajo: q.legajo, desde: q.desde, hasta: q.hasta } : {});
-    S.cqData = r;
+    const [r, rc] = await Promise.all([api('consulta', q.legajo ? { legajo: q.legajo, desde: q.desde, hasta: q.hasta } : {}), api('certLista').catch(() => ({ certs: [] }))]);
+    S.cqData = r; S.ceLista = rc.certs || [];
     const sel = '<select class="inp" id="cqP" style="height:46px"><option value="">Elegí una persona…</option>' + r.personas.map(x => '<option value="' + esc(x.legajo) + '"' + (x.legajo === q.legajo ? ' selected' : '') + '>' + esc(x.nombre) + ' · ' + esc(x.legajo) + '</option>').join('') + '</select>';
     const filtro = '<div class="card stack" style="gap:8px">' + sel +
       '<div class="grid2"><label class="f">Desde<input class="inp" type="date" id="cqD" value="' + esc(q.desde) + '"></label><label class="f">Hasta<input class="inp" type="date" id="cqH" value="' + esc(q.hasta) + '"></label></div>' +
@@ -1745,7 +1789,7 @@ V.consultas = async function () {
       cuerpo = r.dias.length ? r.dias.map(d => cqDia(d, t)).join('') : '<div class="card small muted">No hay fichadas en ese período.</div>';
       cuerpo = '<div class="card row small" style="flex-wrap:wrap;gap:14px"><b>' + esc(r.persona.nombre) + '</b><span>Normales <b>' + h2(t.n) + '</b></span><span>Al 50 % <b>' + h2(t.a) + '</b></span><span>Al 100 % <b>' + h2(t.c) + '</b></span><span class="muted">Fuera de horario sin autorizar ' + h2(t.sp) + ' h</span></div>' + cuerpo;
     }
-    marcoGer('consultas', 'CONSULTAS Y AJUSTES', filtro + '<div class="stack" style="gap:10px">' + cuerpo + '</div>');
+    marcoGer('consultas', 'CONSULTAS Y AJUSTES', ceRevisarHtml(S.ceLista) + filtro + '<div class="stack" style="gap:10px">' + cuerpo + '</div>');
   } catch (e) { errorBox(e.message, MODO === 'celular' ? 'sup' : null, 'consultas'); }
 };
 function cqDia(d, t) {
@@ -1755,7 +1799,7 @@ function cqDia(d, t) {
     (f.estado !== 'anulada' ? '<span class="row" style="gap:6px"><button class="btn sm" data-act="cqFich" data-id="' + esc(f.id) + '" data-h="' + esc(f.hora) + '">Corregir</button></span>' : '') + '</div><div id="cqx_f' + esc(f.id) + '"></div>').join('');
   const hs = d.horas.map(h => {
     t.n += h.normales; t.a += h.al50; t.c += h.al100; t.sp += h.sin_pedir;
-    return '<div class="small" style="color:var(--green-text)">' + esc(h.obra) + ' · ' + esc(h.entrada || '') + ' a ' + esc(h.salida || '—') + ' · <b>' + h2(h.normales) + '</b> normales' + (h.al50 ? ' · <b>' + h2(h.al50) + '</b> al 50 %' : '') + (h.al100 ? ' · <b>' + h2(h.al100) + '</b> al 100 %' : '') + '</div>' +
+    return '<div class="small" style="color:var(--green-text)">' + esc(h.obra) + ' · ' + esc(h.entrada || '') + ' a ' + esc(h.salida || '—') + ' · <b>' + h2(h.normales) + '</b> normales' + (h.al50 ? ' · <b>' + h2(h.al50) + '</b> al 50 %' : '') + (h.al100 ? ' · <b>' + h2(h.al100) + '</b> al 100 %' : '') + (h.nocturnas ? ' · ' + h2(h.nocturnas) + ' nocturnas' : '') + '</div>' +
       (h.estado === 'sin_salida' ? '<div class="xs" style="color:var(--amber-text)">Sin salida: cargá la salida con «+ Fichada».</div>' : '') +
       (h.pendientes ? '<div class="xs" style="color:var(--amber-text)">' + h2(h.pendientes) + ' h pendientes de autorizar</div>' : '') +
       (h.sin_pedir ? '<div class="xs muted">Fuera de horario sin autorizar: ' + h2(h.sin_pedir) + ' h' + (h.sp_ant || h.sp_ext ? ' (antes ' + h2(h.sp_ant) + ' · después ' + h2(h.sp_ext) + ')' : '') + '</div>' : '') +
@@ -1767,6 +1811,31 @@ function cqDia(d, t) {
   return '<div class="card stack" style="gap:6px"><div class="row"><b>' + fechaCorta(d.fecha) + (fer ? ' · feriado' : '') + '</b><span class="row" style="gap:6px"><button class="btn sm" data-act="cqAddF" data-f="' + esc(d.fecha) + '">+ Fichada</button><button class="btn sm" data-act="cqAddA" data-f="' + esc(d.fecha) + '">+ Autorizar horas</button></span></div>' +
     fich + hs + (auts ? '<div class="stack" style="gap:4px;border-top:1px solid var(--line,#e5e5e5);padding-top:6px">' + auts + '</div>' : '') + '<div id="cqx_d' + esc(d.fecha) + '"></div></div>';
 }
+/* Certificados médicos para revisar (RRHH, Gerencia y Administrador). */
+function ceRevisarHtml(l) {
+  const pend = l.filter(c => c.estado === 'pendiente'), otros = l.filter(c => c.estado !== 'pendiente').slice(0, 15);
+  const fila = c => { const e = CE_EST[c.estado] || [c.estado, 'var(--muted)']; return '<div class="stack" style="gap:6px;border-top:1px solid var(--line,#e5e5e5);padding-top:8px"><div class="row small" style="gap:8px;flex-wrap:wrap"><span><b>' + esc(c.nombre) + '</b> · ' + esc(c.legajo) + ' · ' + esc(ceRango(c)) + ' · <b style="color:' + e[1] + '">' + e[0] + '</b>' +
+    (c.motivo ? '<br><span class="xs muted">' + esc(c.motivo) + '</span>' : '') + (c.decidido_por ? '<br><span class="xs muted">' + esc(c.decidido_por) + (c.nota ? ' · ' + esc(c.nota) : '') + '</span>' : '') + '</span>' +
+    '<span class="row" style="gap:6px"><button class="btn sm" data-act="ceVer" data-id="' + esc(c.id) + '">Ver foto</button>' + (c.estado === 'pendiente' ? '<button class="btn sm ok" data-act="ceDec" data-a="aprobar" data-id="' + esc(c.id) + '">Aprobar</button><button class="btn sm" data-act="ceDec" data-a="rechazar" data-id="' + esc(c.id) + '">Rechazar</button>' : '') + '</span></div><div id="ceF_' + esc(c.id) + '"></div></div>'; };
+  return '<details class="card stack" style="gap:6px"' + (pend.length ? ' open' : '') + '><summary><b>🩺 Certificados médicos</b> · ' + (pend.length ? '<span style="color:var(--amber-text)">' + pend.length + ' para revisar</span>' : 'nada para revisar') + '</summary>' +
+    '<span class="xs muted">Los días aprobados se pagan con la jornada de su obra y figuran como «Enfermedad» en el Excel de la quincena. No cuentan como trabajados: se pierde el presentismo.</span>' +
+    (pend.concat(otros).map(fila).join('') || '<div class="small muted">No hay certificados cargados.</div>') + '</details>';
+}
+ACT.ceVer = async function (b) {
+  const box = $('#ceF_' + b.dataset.id); if (!box) return;
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  b.disabled = true;
+  try { const r = await api('certFoto', { id: b.dataset.id }); box.innerHTML = '<a href="' + r.foto + '" target="_blank" rel="noopener"><img src="' + r.foto + '" alt="Certificado" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:8px;background:#000"></a>'; }
+  catch (e) { toast(e.message, 5000); }
+  b.disabled = false;
+};
+ACT.ceDec = async function (b) {
+  const ap = b.dataset.a === 'aprobar';
+  let nota = '';
+  if (ap) { if (!confirm('¿Aprobar el certificado? Esos días se pagan y se pierde el presentismo.')) return; }
+  else { nota = prompt('¿Por qué se rechaza el certificado?'); if (nota === null) return; nota = nota.trim(); if (!nota) return toast('Poné el motivo.'); }
+  cqEnviar(b, 'certDecidir', { id: b.dataset.id, accion: b.dataset.a, nota: nota }, ap ? 'Certificado aprobado.' : 'Certificado rechazado.');
+};
 function cqDiaDe(f) { return (S.cqData.dias || []).filter(d => d.fecha === f)[0] || { fecha: f, fichadas: [], horas: [], auts: [] }; }
 function cqObrasSel(id, sel) { return '<select class="inp" id="' + id + '" style="height:44px">' + S.cqData.obras.map(o => '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.nombre) + '</option>').join('') + '</select>'; }
 function cqForm(box, html) { document.querySelectorAll('.cqForm').forEach(x => x.remove()); const b = $('#' + box); if (b) b.innerHTML = '<div class="cqForm card stack" style="gap:8px;background:var(--accent-soft,#eef4fb)">' + html + '<button class="btn sm" data-act="cqCerrar">Cancelar</button></div>'; }
