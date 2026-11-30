@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-11-30.1">
+<meta name="app-ver" content="2026-11-30.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -916,7 +916,7 @@ V.horas = async function (p) {
     shell('<div class="row"><button class="btn sm" data-go="horas" data-p=\'{"mes":"' + prev + '"}\' aria-label="Mes anterior">‹</button><h1 class="h-display t-l">MIS HORAS · ' + MESES[m - 1].toUpperCase() + '</h1><button class="btn sm" data-go="horas" data-p=\'{"mes":"' + next + '"}\' aria-label="Mes siguiente">›</button></div>' +
       '<span class="small muted">Cuentan las horas dentro del horario de la obra, con el almuerzo descontado. Si llegaste antes o te quedaste después, pedí la autorización: suman solo si la aprueban.</span>' +
       '<div class="grid3"><div class="kpi"><span class="xs muted">Normales</span><b>' + num(t.normales) + '</b></div><div class="kpi"><span class="xs muted">Al 50 %</span><b style="color:var(--accent)">' + num(t.al50) + '</b></div><div class="kpi"><span class="xs muted">Al 100 %</span><b style="color:#B57F00">' + num(t.al100) + '</b></div></div>' +
-      (t.nocturnas ? '<div class="small muted">Nocturnas (entre las 21 y las 6 h): <b>' + num(t.nocturnas) + ' h</b>, ya incluidas en las de arriba.</div>' : '') +
+      (t.nocturnas ? '<div class="small muted">Nocturnas (franja nocturna): <b>' + num(t.nocturnas) + ' h</b>, ya incluidas en las de arriba.</div>' : '') +
       certHtml(r.certs || []) +
       (t.pendientes ? '<div class="card warn small">Tenés ' + num(t.pendientes) + ' h esperando autorización. Si no se autorizan, no suman.</div>' : '') +
       '<div class="stack" style="gap:8px">' + dias + '</div>' +
@@ -1483,8 +1483,10 @@ V.obra = function (p) {
       '<span class="xs muted" id="hSabTxt">' + (h.sab_trabaja ? 'Normal hasta completar las 44 h de la semana; si ya las cumplió, al 50 % hasta las 13 y al 100 % desde las 13.' : 'No laborable: si van, se cuenta desde el inicio de la jornada, al 50 % hasta las 13 y al 100 % desde las 13, y queda para aprobar.') + '</span>' +
       '<label class="row small" id="hS50L" style="justify-content:flex-start;gap:10px;' + (h.sab_trabaja ? '' : 'display:none') + '"><input type="checkbox" id="hS50" style="width:22px;height:22px"' + (h.sab50 ? ' checked' : '') + '><span><b>Sábado al 50 %</b> · las horas del sábado se pagan al 50 %</span></label></div>' +
       '<label class="row small" style="justify-content:flex-start;gap:10px"><input type="checkbox" id="hTN" style="width:22px;height:22px"' + (h.turno_noche ? ' checked' : '') + '><span><b>Turno noche</b> · un segundo grupo con otro horario</span></label>' +
-      '<div id="hNoche" class="stack" style="gap:8px;' + (h.turno_noche ? '' : 'display:none') + '"><b class="small">Turno noche</b><div class="grid2">' + t('hNi', h.tn_ini || '21:00') + t('hNci', h.tn_c_ini || '01:00') + t('hNcf', h.tn_c_fin || '02:00') + t('hNf', h.tn_fin || '07:00') + '</div>' +
-      '<span class="xs muted">Primer tramo (inicio y corte para cenar) y segundo tramo (vuelta de la cena y fin, al día siguiente). La cena se descuenta sola.</span>' +
+      '<div id="hNoche" class="stack" style="gap:8px;' + (h.turno_noche ? '' : 'display:none') + '"><b class="small">Turno noche · inicio y fin (al día siguiente)</b><div class="grid2">' + t('hNi', h.tn_ini || '21:00') + t('hNf', h.tn_fin || '07:00') + '</div>' +
+      '<label class="row small" style="justify-content:flex-start;gap:10px"><input type="checkbox" id="hNcor" style="width:22px;height:22px"' + (h.tn_corrido ? ' checked' : '') + '><span><b>De corrido</b> · sin parada de cena: se paga todo el turno</span></label>' +
+      '<div id="hCena" class="stack" style="gap:6px;' + (h.tn_corrido ? 'display:none' : '') + '"><b class="small">Parada de cena (corte y vuelta)</b><div class="grid2">' + t('hNci', h.tn_c_ini || (h.turno_noche ? '' : '01:00')) + t('hNcf', h.tn_c_fin || (h.turno_noche ? '' : '02:00')) + '</div><span class="xs muted">La cena se descuenta sola. Vacío = sin cena.</span></div>' +
+      '<label class="f">Horas normales de la noche (lo que pasa va al 50 %; vacío = las de Parámetros)<input class="inp" id="hNn" type="number" inputmode="decimal" min="1" max="12" step="0.5" value="' + esc(h.tn_normales || '') + '" placeholder="7" style="height:44px"></label>' +
       '<span class="xs muted">Se asigna solo por la hora de entrada: desde las 19:00 (y hasta las 04:59) va al turno noche; desde las 05:00, al turno día. La salida a la mañana siguiente cierra la misma jornada. Si el turno empieza un domingo o feriado, va al 100 %.</span></div>' +
       '<div class="row small"><span class="muted">Total semanal</span><b id="hSem">' + num(h.semanal) + ' h</b></div>' +
       '<span class="xs muted">Antes del inicio es ingreso anticipado y después del fin es extra: suman solo si se autorizan.</span><button class="btn sm" data-act="guardarHorario">Guardar horario</button></div>' : '') +
@@ -1556,7 +1558,7 @@ ACT.guardarRadio = () => guardarObra({ radio: $('#oRadio').value.trim() }, 'Radi
 ACT.guardarDot = () => guardarObra(Object.assign({ dotacion: Number($('#oDot').textContent) }, $('#oDotN') && $('#oDotNBox').style.display !== 'none' ? { dotacion_noche: Number($('#oDotN').textContent) } : {}), 'Dotación guardada.');
 ACT.guardarMails = () => guardarObra({ emails_avisos: $('#oMails').value }, 'Mails guardados.');
 ACT.guardarCoords = () => { const v = $('#oCoords').value.trim(); if (!v) return toast('Pegá las coordenadas o el link.'); guardarObra({ ubicacion: { modo: 'manual', texto: v } }, 'Ubicación guardada.'); };
-ACT.guardarHorario = () => guardarObra({ horario: { sab_trabaja: !!($('#hSabSi') && $('#hSabSi').checked), jornada: $('#hModo').value, lv_m_ini: $('#hMi').value, lv_m_fin: $('#hMf').value, lv_t_ini: $('#hTi').value, lv_t_fin: $('#hTf').value, vie_t_fin: $('#hVf').value, sab_ini: $('#hSi').value, sab_fin: $('#hSf').value, sab50: $('#hS50').checked, turno_noche: $('#hTN').checked, tn_ini: $('#hNi').value, tn_fin: $('#hNf').value, tn_c_ini: $('#hNci').value, tn_c_fin: $('#hNcf').value } }, 'Horario guardado.');
+ACT.guardarHorario = () => guardarObra({ horario: { sab_trabaja: !!($('#hSabSi') && $('#hSabSi').checked), jornada: $('#hModo').value, lv_m_ini: $('#hMi').value, lv_m_fin: $('#hMf').value, lv_t_ini: $('#hTi').value, lv_t_fin: $('#hTf').value, vie_t_fin: $('#hVf').value, sab_ini: $('#hSi').value, sab_fin: $('#hSf').value, sab50: $('#hS50').checked, turno_noche: $('#hTN').checked, tn_ini: $('#hNi').value, tn_fin: $('#hNf').value, tn_c_ini: $('#hNcor').checked ? '' : $('#hNci').value, tn_c_fin: $('#hNcor').checked ? '' : $('#hNcf').value, tn_corrido: $('#hNcor').checked, tn_normales: $('#hNn').value } }, 'Horario guardado.');
 function hMin(v) { const p = String(v || '').split(':'); return (Number(p[0]) || 0) * 60 + (Number(p[1]) || 0); }
 function horarioSemanal() {
   const m = hMin($('#hMf').value) - hMin($('#hMi').value), t = hMin($('#hTf').value) - hMin($('#hTi').value);
@@ -1575,6 +1577,7 @@ function horarioEventos() {
   };
   ['hMi', 'hMf', 'hTi', 'hTf', 'hVf', 'hSi', 'hSf'].forEach(id => { const x = $('#' + id); if (x) x.oninput = horarioSemanal; });
   const ss = $('#hSabSi'); if (ss) ss.onchange = () => { $('#hSab').style.display = ss.checked || md.value !== '44' ? '' : 'none'; $('#hS50L').style.display = ss.checked ? '' : 'none'; $('#hSabTxt').textContent = ss.checked ? 'Normal hasta completar las 44 h de la semana; si ya las cumplió, al 50 % hasta las 13 y al 100 % desde las 13.' : 'No laborable: si van, se cuenta desde el inicio de la jornada, al 50 % hasta las 13 y al 100 % desde las 13, y queda para aprobar.'; horarioSemanal(); };
+  const nc = $('#hNcor'); if (nc) nc.onchange = () => { $('#hCena').style.display = nc.checked ? 'none' : ''; };
   const tn = $('#hTN'); if (tn) tn.onchange = () => { $('#hNoche').style.display = tn.checked ? '' : 'none'; $('#oDotNBox').style.display = tn.checked ? '' : 'none'; $('#oDotTit').style.display = tn.checked ? '' : 'none'; $('#hLvTit').textContent = (tn.checked ? 'Turno día · ' : '') + (md.value === '44' ? 'Lunes a jueves' : 'Lunes a viernes'); };
 }
 ACT.fijarGps = async function (b) {
