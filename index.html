@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-11-30.2">
+<meta name="app-ver" content="2026-12-01.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -679,7 +679,7 @@ function bloqueTarde(min, inicio, fecha) {
   if (!(min > 0)) return '';
   return '<div class="card stack" id="taBox" style="gap:10px;border:2px solid var(--amber);background:var(--amber-soft)">' +
     '<b style="font-size:18px">Llegaste ' + min + ' min tarde</b>' +
-    '<span class="small">La jornada empieza a las <b>' + esc(inicio) + '</b>. Si tuviste un problema (demora del tren o colectivo, turno médico…), cargá la foto del comprobante para que tu supervisor justifique la llegada tarde. Se pagan las horas trabajadas desde que fichaste.</span>' +
+    '<span class="small">La jornada empieza a las <b>' + esc(inicio) + '</b>. Si tuviste un problema (demora del tren o colectivo, turno médico…), cargá la foto del comprobante para que tu supervisor justifique la llegada tarde. Se pagan las horas trabajadas desde que fichaste. Con más de una llegada tarde en la quincena, o una sin justificar, se pierde el presentismo.</span>' +
     '<button class="btn block" data-act="taAbrir" data-f="' + esc(fecha) + '" style="min-height:52px;font-weight:700;border:2px solid var(--amber-text);color:var(--amber-text);background:#fff">📎 CARGAR COMPROBANTE DE LLEGADA TARDE</button></div>';
 }
 function formTarde(fecha) {
@@ -1261,8 +1261,9 @@ async function verPendientes(head) {
       else acc = ajusteHtml(it, i) + '<div class="grid2"><button class="btn sm" data-act="decidir" data-i="' + i + '" data-d="rechazar">Rechazar</button><button class="btn sm ok" data-act="decidir" data-i="' + i + '" data-d="aprobar">Aprobar</button></div>';
       const sel = !it.propia && !it.foto, key = it.kind + '|' + it.id;
       const chk = sel ? '<input type="checkbox" class="pdChk" data-k="' + esc(key) + '" aria-label="Seleccionar" style="width:24px;height:24px;flex:none;margin:0 10px 0 0"' + (S.pendSel.has(key) ? ' checked' : '') + '>' : '';
-      return '<div class="item pend"><div class="row"><div class="row" style="justify-content:flex-start;gap:0;min-width:0">' + chk + '<div><b>' + esc(it.nombre) + '</b><div class="xs muted">' + sub + '</div></div></div><span class="h-display t-m">' + (it.kind === 'fichada' ? esc(it.hora) : '+' + num(it.horas) + ' h') + '</span></div>' +
-        '<span class="small" style="color:var(--amber-text)">' + esc(it.obra) + ' · ' + esc(it.causaTxt) + '</span>' + (it.motivo ? '<span class="small muted">Motivo: ' + esc(it.motivo) + '</span>' : '') + mapaHtml(it, i) + acc + '</div>';
+      return '<div class="item pend"><div class="row"><div class="row" style="justify-content:flex-start;gap:0;min-width:0">' + chk + '<div><b>' + esc(it.nombre) + '</b><div class="xs muted">' + sub + '</div></div></div><span class="h-display t-m">' + (it.kind === 'fichada' ? esc(it.hora) : it.tipo === 'tarde' ? Math.round(it.horas * 60) + ' min tarde' : '+' + num(it.horas) + ' h') + '</span></div>' +
+        '<span class="small" style="color:var(--amber-text)">' + esc(it.obra) + ' · ' + esc(it.causaTxt) + '</span>' + (it.motivo ? '<span class="small muted">Motivo: ' + esc(it.motivo) + '</span>' : '') +
+        (it.tipo === 'tarde' ? '<span class="xs muted">Justificar no paga ese tiempo: se pagan solo las horas desde que fichó. Solo una llegada tarde justificada por quincena conserva el presentismo.</span>' : '') + mapaHtml(it, i) + acc + '</div>';
     };
     const obrasP = [...new Map(r.items.map(it => [it.obra_id || it.obra, it.obra || 'Sin obra'])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     if (S.pendObra && !obrasP.some(o => o[0] === S.pendObra)) S.pendObra = '';
@@ -1345,7 +1346,7 @@ V.revisar = async function (p) {
         '<div class="card stack small" style="gap:4px"><span class="muted">Qué pasó</span><span>' + esc(it.motivo || '—') + '</span></div>' +
         '<img class="photo" src="' + r.foto + '" alt="Comprobante" style="max-height:56vh;object-fit:contain;background:#000">' +
         '<div class="grid2"><button class="btn danger" data-act="decidir" data-i="' + p.i + '" data-d="rechazar">Rechazar</button><button class="btn ok" data-act="decidir" data-i="' + p.i + '" data-d="aprobar">Justificar</button></div>' +
-        '<span class="xs muted center">Justificar acepta el motivo de la llegada tarde, pero se pagan solo las horas trabajadas desde que fichó. Queda registrado quién decidió.</span>');
+        '<span class="xs muted center">Justificar acepta el motivo de la llegada tarde, pero <b>no se paga el tiempo que no trabajó</b>: se pagan solo las horas desde que fichó. Para el presentismo: con una sola llegada tarde en la quincena, justificada, lo conserva; sin justificar, o con dos o más llegadas tarde, lo pierde. Queda registrado quién decidió.</span>');
       return;
     }
     let ctl = {}; try { ctl = JSON.parse(it.controles || '{}'); } catch (e) { }
