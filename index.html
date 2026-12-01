@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-01.1">
+<meta name="app-ver" content="2026-12-01.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -1819,8 +1819,8 @@ function cqDia(d, t) {
 function ceRevisarHtml(l) {
   const pend = l.filter(c => c.estado === 'pendiente'), otros = l.filter(c => c.estado !== 'pendiente').slice(0, 15);
   const fila = c => { const e = CE_EST[c.estado] || [c.estado, 'var(--muted)']; return '<div class="stack" style="gap:6px;border-top:1px solid var(--line,#e5e5e5);padding-top:8px"><div class="row small" style="gap:8px;flex-wrap:wrap"><span><b>' + esc(c.nombre) + '</b> · ' + esc(c.legajo) + ' · ' + esc(ceRango(c)) + ' · <b style="color:' + e[1] + '">' + e[0] + '</b>' +
-    (c.motivo ? '<br><span class="xs muted">' + esc(c.motivo) + '</span>' : '') + (c.decidido_por ? '<br><span class="xs muted">' + esc(c.decidido_por) + (c.nota ? ' · ' + esc(c.nota) : '') + '</span>' : '') + '</span>' +
-    '<span class="row" style="gap:6px"><button class="btn sm" data-act="ceVer" data-id="' + esc(c.id) + '">Ver foto</button>' + (c.estado === 'pendiente' ? '<button class="btn sm ok" data-act="ceDec" data-a="aprobar" data-id="' + esc(c.id) + '">Aprobar</button><button class="btn sm" data-act="ceDec" data-a="rechazar" data-id="' + esc(c.id) + '">Rechazar</button>' : '') + '</span></div><div id="ceF_' + esc(c.id) + '"></div></div>'; };
+    (c.motivo ? '<br><span class="xs muted">' + esc(c.motivo) + '</span>' : '') + (c.fechas && c.fechas.length ? '<br><span class="xs">Justifica: <b>' + c.fechas.map(fechaCorta).join(', ') + '</b></span>' : '') + (c.decidido_por ? '<br><span class="xs muted">' + esc(c.decidido_por) + (c.nota ? ' · ' + esc(c.nota) : '') + '</span>' : '') + '</span>' +
+    '<span class="row" style="gap:6px"><button class="btn sm" data-act="ceVer" data-id="' + esc(c.id) + '">Ver foto</button>' + (c.estado === 'pendiente' ? '<button class="btn sm ok" data-act="ceDec" data-a="aprobar" data-id="' + esc(c.id) + '">Aprobar</button><button class="btn sm" data-act="ceDec" data-a="rechazar" data-id="' + esc(c.id) + '">Rechazar</button>' : '<button class="btn sm" data-act="ceDec" data-a="revertir" data-id="' + esc(c.id) + '">Volver a pendiente</button>') + '</span></div><div id="ceF_' + esc(c.id) + '"></div></div>'; };
   return '<details class="card stack" style="gap:6px"' + (pend.length ? ' open' : '') + '><summary><b>🩺 Certificados médicos</b> · ' + (pend.length ? '<span style="color:var(--amber-text)">' + pend.length + ' para revisar</span>' : 'nada para revisar') + '</summary>' +
     '<span class="xs muted">Los días aprobados se pagan con la jornada de su obra y figuran como «Enfermedad» en el Excel de la quincena. No cuentan como trabajados: se pierde el presentismo.</span>' +
     (pend.concat(otros).map(fila).join('') || '<div class="small muted">No hay certificados cargados.</div>') + '</details>';
@@ -1834,11 +1834,29 @@ ACT.ceVer = async function (b) {
   b.disabled = false;
 };
 ACT.ceDec = async function (b) {
-  const ap = b.dataset.a === 'aprobar';
-  let nota = '';
-  if (ap) { if (!confirm('¿Aprobar el certificado? Esos días se pagan y se pierde el presentismo.')) return; }
-  else { nota = prompt('¿Por qué se rechaza el certificado?'); if (nota === null) return; nota = nota.trim(); if (!nota) return toast('Poné el motivo.'); }
-  cqEnviar(b, 'certDecidir', { id: b.dataset.id, accion: b.dataset.a, nota: nota }, ap ? 'Certificado aprobado.' : 'Certificado rechazado.');
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'revertir') { if (!confirm('¿Volver el certificado a pendiente? Deja de justificar esos días hasta que se apruebe de nuevo.')) return; return cqEnviar(b, 'certDecidir', { id: id, accion: 'revertir' }, 'Certificado vuelto a pendiente.'); }
+  if (a === 'rechazar') { let nota = prompt('¿Por qué se rechaza el certificado?'); if (nota === null) return; nota = nota.trim(); if (!nota) return toast('Poné el motivo.'); return cqEnviar(b, 'certDecidir', { id: id, accion: 'rechazar', nota: nota }, 'Certificado rechazado.'); }
+  // Aprobar: elegir qué días justifica según lo que dice el certificado.
+  const box = $('#ceF_' + id); if (!box) return;
+  b.disabled = true;
+  try {
+    const r = await api('certDias', { id: id });
+    const fila = d => '<label class="row small" style="justify-content:flex-start;gap:8px;padding:4px 0"><input type="checkbox" class="ceDia" value="' + d.fecha + '" style="width:20px;height:20px"' + ((d.elegido || (d.cargado && d.ausente)) ? ' checked' : '') + '><span><b>' + fechaCorta(d.fecha) + '</b>' + (d.ausente ? ' · <span style="color:var(--red)">ausente</span>' : ' · fichó') + (d.cargado ? ' · <span class="muted">día que cargó el empleado</span>' : '') + '</span></label>';
+    box.innerHTML = '<div class="card stack" style="gap:6px;margin-top:6px"><b class="small">¿Qué día o días justifica el certificado?</b><span class="xs muted">Tildá los días según lo que dice el certificado. Se pagan con la jornada de su obra y se pierde el presentismo. Arriba, los días que faltó.</span>' +
+      '<div style="max-height:260px;overflow:auto">' + r.dias.filter(d => d.ausente).concat(r.dias.filter(d => !d.ausente)).map(fila).join('') + '</div>' +
+      '<input class="inp" id="ceNota_' + esc(id) + '" maxlength="200" placeholder="Nota (opcional)">' +
+      '<div class="grid2"><button class="btn sm" data-act="ceCancel" data-id="' + esc(id) + '">Cancelar</button><button class="btn sm ok" data-act="ceAprobOk" data-id="' + esc(id) + '">Aprobar con esos días</button></div></div>';
+  } catch (e) { toast(e.message, 6000); }
+  b.disabled = false;
+};
+ACT.ceCancel = function (b) { const box = $('#ceF_' + b.dataset.id); if (box) box.innerHTML = ''; };
+ACT.ceAprobOk = function (b) {
+  const id = b.dataset.id, box = $('#ceF_' + id);
+  const fechas = [...box.querySelectorAll('.ceDia:checked')].map(x => x.value).sort();
+  if (!fechas.length) return toast('Tildá al menos un día.');
+  const n = $('#ceNota_' + id);
+  cqEnviar(b, 'certDecidir', { id: id, accion: 'aprobar', fechas: fechas, nota: n ? n.value.trim() : '' }, 'Certificado aprobado: justifica ' + fechas.length + (fechas.length === 1 ? ' día.' : ' días.'));
 };
 function cqDiaDe(f) { return (S.cqData.dias || []).filter(d => d.fecha === f)[0] || { fecha: f, fichadas: [], horas: [], auts: [] }; }
 function cqObrasSel(id, sel) { return '<select class="inp" id="' + id + '" style="height:44px">' + S.cqData.obras.map(o => '<option value="' + esc(o.id) + '"' + (o.id === sel ? ' selected' : '') + '>' + esc(o.nombre) + '</option>').join('') + '</select>'; }
