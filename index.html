@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-01.2">
+<meta name="app-ver" content="2026-12-03.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -250,9 +250,9 @@ let ultimaAccion = Date.now();
 ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { ultimaAccion = Date.now(); }, { passive: true }));
 const VISTAS_SUP = ['sup', 'personas', 'personaNueva', 'revisar', 'obra', 'especial', 'planilla', 'pendientes', 'obras', 'importar', 'pin', 'horasRes', 'consultas', 'parametros'];
 setInterval(() => {
+  // En la PC la sesión no se cierra por inactividad: dura toda la jornada (sesion_escritorio_horas, 12 h) o hasta tocar «Salir».
   if (!S.user || Date.now() - ultimaAccion < 5 * 60000) return;
-  if (MODO_INI === 'escritorio') { salir(false); toast('La sesión se cerró por 5 minutos sin uso.', 6000); }
-  else if (MODO === 'celular' && VISTAS_SUP.indexOf(S.view) >= 0) go('fichar');
+  if (MODO === 'celular' && VISTAS_SUP.indexOf(S.view) >= 0) go('fichar');
 }, 30000);
 
 /* ---------- navegación ---------- */
@@ -1283,7 +1283,7 @@ async function verPendientes(head) {
     supShell(head, '<div><h1 class="h-display t-l">POR AUTORIZAR (' + r.items.length + ')</h1><span class="small muted">Fuera de zona, compañeros, salidas lejos, ingreso anticipado y extras</span></div>' +
       filtro + barra + '<div class="stack" style="gap:10px">' + items + '</div>' +
       (res ? '<span class="xs muted" style="font-weight:600;letter-spacing:1px">RESUELTAS HOY</span><div class="stack" style="gap:6px">' + res + '</div>' : '') +
-      '<p class="xs muted" style="margin:0">Si no se autoriza, solo se computa la jornada normal de la obra. Cada decisión queda registrada con tu usuario, fecha y hora. La sesión se cierra sola a los 5 minutos sin uso.</p>');
+      '<p class="xs muted" style="margin:0">Si no se autoriza, solo se computa la jornada normal de la obra. Cada decisión queda registrada con tu usuario, fecha y hora. En la PC la sesión dura toda la jornada (hasta 12 h) o hasta tocar «Salir».</p>');
   } catch (e) { errorBox(e.message, MODO === 'celular' ? 'sup' : null, MODO === 'celular' ? 'sup' : 'pendientes'); }
 }
 function selEventos() {
