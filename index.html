@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-08.1">
+<meta name="app-ver" content="2026-12-11.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -139,7 +139,28 @@ const app = document.getElementById('app');
 /* Abrir en el navegador del teléfono (no dentro de WhatsApp), para poder instalarla como app. */
 const UA = navigator.userAgent || '';
 const ES_ANDROID = /Android/i.test(UA), ES_IOS = /iPhone|iPad|iPod/i.test(UA);
-const ES_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const ES_STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true || /GVMEFichadasApp\/\d+/.test(navigator.userAgent);
+/* ---------- App Android (APK) ----------
+ * La app Android se identifica como «GVMEFichadasApp/<n° de compilación>». Si android-version.json pide una
+ * versión mínima mayor, se bloquea la app hasta que instalen la nueva desde el link fijo de descarga. */
+const APK_URL = 'https://github.com/fichadasgvme-wq/fichadas/releases/download/android/GVME-Fichadas.apk';
+const APK_BUILD = (navigator.userAgent.match(/GVMEFichadasApp\/(\d+)/) || [])[1] ? Number(navigator.userAgent.match(/GVMEFichadasApp\/(\d+)/)[1]) : 0;
+async function controlApk() {
+  if (!APK_BUILD) return;
+  try {
+    const r = await fetch('android-version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const v = await r.json(); if (!v || !(Number(v.minima) > APK_BUILD) || document.getElementById('apkBloqueo')) return;
+    const d = document.createElement('div'); d.id = 'apkBloqueo';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#E9EDF3;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center';
+    d.innerHTML = '<div class="card stack" style="max-width:380px;gap:12px"><b style="font-size:22px;color:#346CB6">Actualizá la app</b>' +
+      '<span class="small">Hay una versión nueva de GVME Fichadas. Para seguir fichando tenés que instalarla: tocá <b>Descargar</b>, abrí el archivo y elegí <b>Actualizar</b>. No perdés nada de lo que tenés cargado.</span>' +
+      (v.mensaje ? '<span class="small muted">' + String(v.mensaje).replace(/[<>&]/g, '') + '</span>' : '') +
+      '<a class="btn" style="text-decoration:none" href="' + APK_URL + '">⬇ Descargar la versión nueva</a>' +
+      '<span class="xs muted">Versión instalada ' + APK_BUILD + ' · mínima ' + Number(v.minima) + '</span></div>';
+    document.body.appendChild(d);
+  } catch (e) { }
+}
+controlApk(); document.addEventListener('visibilitychange', () => { if (!document.hidden) controlApk(); });
 const URL_APP = location.origin + location.pathname;
 function abrirEnNavegador() {
   if (ES_ANDROID) location.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(URL_APP) + ';end';

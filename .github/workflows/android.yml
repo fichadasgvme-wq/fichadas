@@ -26,6 +26,7 @@ jobs:
         working-directory: android-app
         run: |
           npm install --no-audit --no-fund
+          sed -i 's#GVMEFichadasApp/1#GVMEFichadasApp/${{ github.run_number }}#' capacitor.config.json
           npx cap sync android
       - name: Compilar APK firmado
         working-directory: android-app/android
