@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-11.1">
+<meta name="app-ver" content="2026-12-11.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -340,7 +340,7 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   if (!S.token) return go('login');
   cargando('Entrando…');
-  try { const r = await api('me'); S.user = r.user; aplicarModo(); wmUpdate(); go(home()); setTimeout(colaTick, 4000); }
+  try { const r = await api('me'); S.user = r.user; aplicarModo(); wmUpdate(); go(home()); setTimeout(colaTick, 4000); geoArranque(); }
   catch (e) {
     if (e.code === 'SESION') { S.token = ''; store.del(TK); go('login'); return; }
     shell('<div class="card bad stack"><b>No se pudo entrar</b><span>' + esc(e.message) + '</span><button class="btn primary" data-act="bootOtraVez">Reintentar</button><button class="btn" data-act="bootSalir">Salir e ingresar de nuevo con legajo y PIN</button></div>');
@@ -380,7 +380,7 @@ V.login = function () {
     btn.disabled = true; btn.textContent = 'ENTRANDO…';
     try {
       const r = await api('login', { legajo: leg, pin: pin, tipo: MODO, consentimiento: cons });
-      S.token = r.token; store.set(TK, r.token); S.user = r.user; aplicarModo(); wmUpdate(); go(home()); setTimeout(colaTick, 4000);
+      S.token = r.token; store.set(TK, r.token); S.user = r.user; aplicarModo(); wmUpdate(); go(home()); setTimeout(colaTick, 4000); geoArranque();
     } catch (e) {
       err.textContent = e.message;
       if (e.code === 'VINCULADO') {
@@ -2278,6 +2278,95 @@ ACT.salir = () => salir(false);
 
 /* ---------- arranque ---------- */
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+
+/* ---------- App Android: fichada automática por ubicación (geocerca) ----------
+ * Solo en la app Android (Capacitor). Con la conformidad del empleado, la app registra un rastreo en segundo
+ * plano (con notificación fija, como exige Android) y, cuando entra o sale de la zona de su obra, ficha sola
+ * reusando estado+fichar. El botón manual sigue funcionando. La ubicación se consulta solo para fichar, no es
+ * un seguimiento continuo. Marca cada fichada como automática (auto:true, motivo). */
+const ES_APP = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const CONSENT_K = 'gvme_fichadas_consentimiento';
+let BG = null, bgWatcherId = null, bgUltChequeo = 0, geoConsintiendo = false;
+
+function geoArranque() {
+  if (!ES_APP || MODO_INI !== 'celular' || !S.user || !S.token) return;
+  if (store.get(CONSENT_K) === '1') return iniciarGeocerca();
+  pedirConsentimiento();
+}
+
+function pedirConsentimiento() {
+  if (geoConsintiendo || document.getElementById('consBox')) return;
+  geoConsintiendo = true;
+  const d = document.createElement('div');
+  d.id = 'consBox';
+  d.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#E9EDF3;overflow:auto;padding:24px;display:flex;align-items:center;justify-content:center';
+  d.innerHTML = '<div class="card stack" style="max-width:420px;gap:12px">' +
+    '<b style="font-size:20px;color:#346CB6">Fichado automático por ubicación</b>' +
+    '<span class="small">Para que no se te olvide fichar, la app puede registrar tu <b>entrada y salida</b> sola cuando llegás o te vas de tu obra.</span>' +
+    '<span class="small">Para eso usa tu ubicación <b>también con la app cerrada</b>, y Android te va a mostrar un aviso fijo mientras lo hace. La ubicación se toma <b>solo cerca de tu obra y para fichar</b>: no es un seguimiento del día. Podés seguir fichando a mano con el botón.</span>' +
+    '<label class="row small" style="justify-content:flex-start;gap:10px;align-items:flex-start"><input type="checkbox" id="consOk" style="width:22px;height:22px;flex:0 0 auto"><span>Entiendo y autorizo el fichado automático por ubicación de GVME.</span></label>' +
+    '<button class="btn block" data-act="consAceptar">Activar fichado automático</button>' +
+    '<button class="btn block" data-act="consLuego" style="background:#fff;color:#346CB6">Ahora no, sigo fichando a mano</button>' +
+    '</div>';
+  document.body.appendChild(d);
+}
+ACT.consAceptar = function () {
+  if (!$('#consOk') || !$('#consOk').checked) return toast('Primero marcá la casilla para autorizar.');
+  store.set(CONSENT_K, '1'); const d = $('#consBox'); if (d) d.remove(); geoConsintiendo = false;
+  iniciarGeocerca();
+};
+ACT.consLuego = function () { const d = $('#consBox'); if (d) d.remove(); geoConsintiendo = false; toast('Listo. Podés activarlo más adelante desde la app.'); };
+
+async function iniciarGeocerca() {
+  if (!ES_APP || bgWatcherId || store.get(CONSENT_K) !== '1') return;
+  try {
+    BG = BG || Capacitor.registerPlugin('BackgroundGeolocation');
+    bgWatcherId = await BG.addWatcher({
+      backgroundMessage: 'Registra tu entrada y salida de la obra.',
+      backgroundTitle: 'GVME Fichadas',
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 30
+    }, function (location, error) {
+      if (error) {
+        if (error.code === 'NOT_AUTHORIZED') { logFalla('bg_sin_permiso', 'ubicacion siempre denegada'); try { BG.openSettings(); } catch (e) { } }
+        return;
+      }
+      if (!location) return;
+      autoFicharFondo({ lat: location.latitude, lng: location.longitude, acc: Math.round(location.accuracy || 0), t: Date.now() });
+    });
+  } catch (e) { logFalla('bg_error', e && e.message); }
+}
+
+async function autoFicharFondo(pos) {
+  const now = Date.now();
+  if (now - bgUltChequeo < 90000) return;      // como máximo una comprobación cada 90 s
+  bgUltChequeo = now;
+  if (!S.user || !S.token || !pos || !pos.lat) return;
+  let est; try { est = await api('estado', pos, 25000); } catch (e) { return; }
+  if (!est || !est.obras) return;
+  const ult = est.hoy && est.hoy[est.hoy.length - 1];
+  if (ult && (now - new Date(String(ult.at).replace(' ', 'T')).getTime()) < 15 * 60000) return;   // ya fichó recién
+  if (est.proximo === 'in') {
+    const ok = est.obras.filter(o => o.zona === 'ok');
+    if (ok.length === 1 && !est.precisionMala) return ficharFondo('in', ok[0].id, pos, 'Entrada automática por ubicación');
+  } else {
+    const ab = est.abierta;
+    if (ab && ab.obra_id && ab.zona !== 'ok' && ab.dist != null && Number(ab.dist) > 300)
+      return ficharFondo('out', ab.obra_id, pos, 'Salida automática por ubicación');
+  }
+}
+
+async function ficharFondo(tipo, obra_id, pos, motivo) {
+  try {
+    await api('fichar', { tipo: tipo, obra_id: obra_id, motivo: motivo, lat: pos.lat, lng: pos.lng, acc: pos.acc, auto: true }, 30000);
+    logFalla('auto_ficho', tipo + ' ' + obra_id, { ft: tipo });
+  } catch (e) {
+    if (e && (e.red || e.code === 'OCUPADO')) guardarEnCola(tipo, obra_id, motivo, pos);
+    else logFalla('auto_rechazo', (e && e.code || '') + ' ' + (e && e.message), { ft: tipo });
+  }
+}
+
 boot();
 </script>
 </body>
