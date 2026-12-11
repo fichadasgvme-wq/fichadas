@@ -1,0 +1,13 @@
+{
+  "appId": "ar.com.gvme.fichadas",
+  "appName": "GVME Fichadas",
+  "webDir": "www",
+  "server": {
+    "url": "https://fichadasgvme-wq.github.io/fichadas/",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "appendUserAgent": "GVMEFichadasApp/1"
+  }
+}
