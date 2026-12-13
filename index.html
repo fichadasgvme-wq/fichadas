@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-11.2">
+<meta name="app-ver" content="2026-12-13.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -826,6 +826,7 @@ V.listo = function (p) {
     '<div class="row"><span class="muted">Ubicación</span><span>' + (ok && !f.causa ? (f.dist !== '' && f.dist != null ? 'A ' + esc(f.dist) + ' m · dentro de la zona' : 'Registrada') : esc(f.causaTxt)) + '</span></div>' +
     '<div class="row"><span class="muted">Comprobante</span><span>' + esc(f.comprobante) + '</span></div>' +
     '<div class="row"><span class="muted">Estado</span><span style="color:' + (ok ? 'var(--green-text)' : 'var(--amber-text)') + ';font-weight:600">' + (ok ? 'Guardada' : 'Pendiente de aprobación') + '</span></div></div>' +
+    (S.est && S.est.extrasPorAprobar > 0 ? '<button class="btn block" data-go="horas" style="min-height:48px;border:2px solid var(--amber-text);background:var(--amber-soft);color:#B57F00;font-weight:700;font-size:15px">⏱ Tenés ' + num(S.est.extrasPorAprobar) + ' h extras por aprobar · ver quién</button>' : '') +
     (p.sinPedir > 0 ? '<button class="btn block" id="exLuego" data-act="exLuego" style="display:none;min-height:54px;background:#E8B100;border-color:#B57F00;color:#1d1d1d;font-weight:700;font-size:16px">⏱ SOLICITAR HORAS EXTRA (' + num(p.sinPedir) + ' H)</button>' : '') +
     (p.corridoPosible > 0 ? '<div id="coBox"><button class="btn block" data-act="coAbrir" style="min-height:54px;background:#346CB6;border-color:#346CB6;color:#fff;font-weight:700;font-size:16px">🍽 TRABAJÉ DE CORRIDO, SIN ALMUERZO (' + num(p.corridoPosible) + ' H)</button></div>' : '') +
     '<div class="grow"></div>' +
@@ -1087,6 +1088,19 @@ async function contarCaras(canvas) {
 /* =====================================================================
  *  Mis horas
  * ===================================================================== */
+function extrasHtml(items, total) {
+  if (!total) return '';
+  items = items || [];
+  const filas = items.map(x => {
+    const quien = (x.aprueban || []).map(a => esc(a.nombre) + (a.rol ? ' · ' + esc(a.rol) : '')).join('<br>');
+    return '<div class="item" style="background:#fff;border:0;border-radius:10px;padding:10px 12px">' +
+      '<div class="row"><span class="small"><b>' + num(x.horas) + ' h</b> · ' + fechaCorta(x.fecha) + ' · ' + esc(x.obra) + '</span></div>' +
+      '<div class="xs" style="color:var(--amber-text)">Aprueba: ' + (quien || '—') + '</div></div>';
+  }).join('');
+  return '<details class="card" style="border:2px solid var(--amber-text);background:var(--amber-soft)"><summary class="row" style="cursor:pointer"><b style="color:#B57F00">⏱ Tenés ' + num(total) + ' h extras por aprobar</b><span class="xs" style="color:#B57F00">ver detalle ▾</span></summary>' +
+    '<div class="stack" style="gap:8px;margin-top:10px">' + filas +
+    '<div class="xs" style="color:#633806">Son horas que pediste marcar como extra y todavía no te aprobaron. Si no te las aprueban, no suman: reclamáselas a la persona que figura.</div></div></details>';
+}
 V.horas = async function (p) {
   if (p && p.mes) S.mes = p.mes;
   if (!S.mes) S.mes = hoyISO().slice(0, 7);
@@ -1111,7 +1125,7 @@ V.horas = async function (p) {
       '<div class="grid3"><div class="kpi"><span class="xs muted">Normales</span><b>' + num(t.normales) + '</b></div><div class="kpi"><span class="xs muted">Al 50 %</span><b style="color:var(--accent)">' + num(t.al50) + '</b></div><div class="kpi"><span class="xs muted">Al 100 %</span><b style="color:#B57F00">' + num(t.al100) + '</b></div></div>' +
       (t.nocturnas ? '<div class="small muted">Nocturnas (franja nocturna): <b>' + num(t.nocturnas) + ' h</b>, ya incluidas en las de arriba.</div>' : '') +
       certHtml(r.certs || []) +
-      (t.pendientes ? '<div class="card warn small">Tenés ' + num(t.pendientes) + ' h esperando autorización. Si no se autorizan, no suman.</div>' : '') +
+      extrasHtml(r.extrasPorAprobar, t.pendientes) +
       '<div class="stack" style="gap:8px">' + dias + '</div>' +
       '<a href="#" data-act="pedirPin" class="center small">Pedir cambio de PIN a Gerencia</a>', 'horas');
     if (p && p.cert) { const b = $('[data-act="ceAbrir"]'); if (b) ACT.ceAbrir(b); }
