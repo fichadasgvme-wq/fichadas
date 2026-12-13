@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-13.1">
+<meta name="app-ver" content="2026-12-13.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -356,9 +356,22 @@ setTimeout(() => { if (!S.user && S.token && document.querySelector('#app .loadi
  * ===================================================================== */
 V.login = function () {
   const cel = MODO === 'celular';
+  const APK_LINK = 'https://github.com/fichadasgvme-wq/fichadas/releases/download/android/GVME-Fichadas.apk';
+  const esAndroid = /Android/i.test(navigator.userAgent);
+  const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const instalar = (cel && !ES_STANDALONE) ? (
+    esAndroid ?
+      '<div class="card stack" style="gap:10px;border:2px solid #346CB6;background:#E6F1FB"><b style="color:#0C447C">📲 Usá la app instalada</b>' +
+      '<span class="small" style="color:#185FA5">Instalá la app de GVME Fichadas: entrás directo, sin poner el PIN cada día, y ficha mejor. Si ya la tenés, abrila desde su ícono.</span>' +
+      '<a class="btn primary block" style="text-decoration:none" href="' + APK_LINK + '">⬇ Descargar la app (Android)</a></div>'
+    : esIOS ?
+      '<div class="card stack" style="gap:8px;border:2px solid #346CB6;background:#E6F1FB"><b style="color:#0C447C">📲 Agregá la app a tu inicio</b>' +
+      '<span class="small" style="color:#185FA5">Tocá <b>Compartir</b> y «Agregar a inicio», y entrá siempre desde ese ícono. Así no te pide el PIN cada día.</span></div>'
+    : '') : '';
   shell(
     '<div class="row" style="justify-content:flex-start;gap:14px;margin-top:20px"><img class="logo" src="' + LOGO + '" alt="GVME" style="height:40px">' +
     '<div style="border-left:2px solid var(--line);padding-left:14px"><div class="h-display t-m" style="color:var(--accent)">FICHADAS</div><div class="xs muted">Ingeniería en Montajes Eléctricos</div></div></div>' +
+    instalar +
     '<div style="margin-top:24px"><h1 class="h-display" style="font-size:40px">' + (cel ? 'Ingresá con tu legajo' : 'Ingreso de supervisión') + '</h1>' +
     '<p class="muted" style="margin:8px 0 0">' + (cel ? 'Tu legajo se carga una sola vez: después este celular te recuerda.' : 'Para supervisores, jefes de obra, RRHH y Gerencia.') + '</p></div>' +
     '<form id="fLogin" class="stack" style="gap:16px" autocomplete="off">' +
