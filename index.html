@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-13.2">
+<meta name="app-ver" content="2026-12-14.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -336,8 +336,25 @@ function salir(sesionVencida) {
   S.user = null; aplicarModo(); wmUpdate(); go('login');
 }
 
+/* En Android solo se ficha con la app instalada (APK). El link web queda para iPhone y para la PC (?escritorio). */
+const SOLO_APK = MODO_INI === 'celular' && ES_ANDROID && !APK_BUILD;
+function pantallaSoloApk() {
+  app.className = 'app';
+  app.innerHTML = '<div class="row" style="justify-content:flex-start;gap:14px;margin-top:20px"><img class="logo" src="' + LOGO + '" alt="GVME" style="height:40px"><span class="h-display t-m" style="color:var(--accent)">FICHADAS</span></div>' +
+    '<div class="card stack" style="gap:12px;border:2px solid #346CB6;background:#E6F1FB;margin-top:10px">' +
+    '<b style="font-size:20px;color:#0C447C">📲 En Android se ficha solo con la app</b>' +
+    '<span class="small" style="color:#185FA5">Este link ya no se usa en celulares Android. Instalá la app de GVME Fichadas y fichá siempre desde su ícono.</span>' +
+    '<a class="btn primary block" style="text-decoration:none;min-height:56px;font-size:17px" href="' + APK_URL + '">⬇ Descargar la app</a>' +
+    '<div class="small stack" style="gap:6px;color:#0C447C"><b>Cómo se instala</b>' +
+    '<span>1. Tocá <b>Descargar la app</b>.</span>' +
+    '<span>2. Abrí el archivo <b>GVME-Fichadas.apk</b> (en la barra de notificaciones o en Descargas).</span>' +
+    '<span>3. Si el celular pregunta, permití <b>instalar apps de este origen</b> y tocá <b>Instalar</b>.</span>' +
+    '<span>4. Abrí la app y entrá con tu <b>legajo y PIN</b>.</span></div>' +
+    '<span class="xs muted">Si la abriste desde WhatsApp y no descarga, abrí este link en Chrome. Si ya tenés la app instalada, abrila desde su ícono.</span></div>';
+}
 async function boot() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (SOLO_APK) return pantallaSoloApk();
   if (!S.token) return go('login');
   cargando('Entrando…');
   try { const r = await api('me'); S.user = r.user; aplicarModo(); wmUpdate(); go(home()); setTimeout(colaTick, 4000); geoArranque(); }
