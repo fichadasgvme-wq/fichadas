@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-14.1">
+<meta name="app-ver" content="2026-12-14.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -2057,19 +2057,49 @@ function ceRevisarHtml(l) {
   const pend = l.filter(c => c.estado === 'pendiente'), otros = l.filter(c => c.estado !== 'pendiente').slice(0, 15);
   const fila = c => { const e = CE_EST[c.estado] || [c.estado, 'var(--muted)']; return '<div class="stack" style="gap:6px;border-top:1px solid var(--line,#e5e5e5);padding-top:8px"><div class="row small" style="gap:8px;flex-wrap:wrap"><span><b>' + esc(c.nombre) + '</b> · ' + esc(c.legajo) + ' · ' + esc(ceRango(c)) + ' · <b style="color:' + e[1] + '">' + e[0] + '</b>' +
     (c.motivo ? '<br><span class="xs muted">' + esc(c.motivo) + '</span>' : '') + (c.fechas && c.fechas.length ? '<br><span class="xs">Justifica: <b>' + c.fechas.map(fechaCorta).join(', ') + '</b></span>' : '') + (c.decidido_por ? '<br><span class="xs muted">' + esc(c.decidido_por) + (c.nota ? ' · ' + esc(c.nota) : '') + '</span>' : '') + '</span>' +
-    '<span class="row" style="gap:6px"><button class="btn sm" data-act="ceVer" data-id="' + esc(c.id) + '">Ver foto</button>' + (c.estado === 'pendiente' ? '<button class="btn sm ok" data-act="ceDec" data-a="aprobar" data-id="' + esc(c.id) + '">Aprobar</button><button class="btn sm" data-act="ceDec" data-a="rechazar" data-id="' + esc(c.id) + '">Rechazar</button>' : '<button class="btn sm" data-act="ceDec" data-a="revertir" data-id="' + esc(c.id) + '">Volver a pendiente</button>') + '</span></div><div id="ceF_' + esc(c.id) + '"></div></div>'; };
+    '<span class="row" style="gap:6px"><button class="btn sm" data-act="ceVer" data-id="' + esc(c.id) + '">Ver foto</button>' + (c.estado === 'pendiente' ? '<button class="btn sm ok" data-act="ceDec" data-a="aprobar" data-id="' + esc(c.id) + '">Aprobar</button><button class="btn sm" data-act="ceDec" data-a="rechazar" data-id="' + esc(c.id) + '">Rechazar</button>' : '<button class="btn sm" data-act="ceDec" data-a="revertir" data-id="' + esc(c.id) + '">Volver a pendiente</button>') + '</span></div><div id="ceP_' + esc(c.id) + '"></div><div id="ceF_' + esc(c.id) + '"></div></div>'; };
   return '<details class="card stack" style="gap:6px"' + (pend.length ? ' open' : '') + '><summary><b>🩺 Certificados médicos</b> · ' + (pend.length ? '<span style="color:var(--amber-text)">' + pend.length + ' para revisar</span>' : 'nada para revisar') + '</summary>' +
     '<span class="xs muted">Los días aprobados se pagan con la jornada de su obra y figuran como «Enfermedad» en el Excel de la quincena. No cuentan como trabajados: se pierde el presentismo.</span>' +
     (pend.concat(otros).map(fila).join('') || '<div class="small muted">No hay certificados cargados.</div>') + '</details>';
 }
+/* Foto del certificado: se muestra en su propio lugar (no se mezcla con la elección de días) y se puede ampliar. */
+S.ceFotos = S.ceFotos || {};
+async function ceCargarFoto(id) {
+  const box = $('#ceP_' + id); if (!box) return;
+  if (!S.ceFotos[id]) { box.innerHTML = '<span class="xs muted">Cargando la foto…</span>'; S.ceFotos[id] = (await api('certFoto', { id: id })).foto; }
+  box.innerHTML = '<div class="stack" style="gap:6px;margin-top:6px"><img src="' + S.ceFotos[id] + '" alt="Certificado" data-act="ceZoom" data-id="' + esc(id) + '" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:8px;background:#000;cursor:zoom-in">' +
+    '<div class="row" style="gap:6px;justify-content:flex-start"><button class="btn sm" data-act="ceZoom" data-id="' + esc(id) + '">🔍 Ampliar</button><button class="btn sm" data-act="ceFotoCerrar" data-id="' + esc(id) + '">Ocultar foto</button></div></div>';
+}
 ACT.ceVer = async function (b) {
-  const box = $('#ceF_' + b.dataset.id); if (!box) return;
-  if (box.innerHTML) { box.innerHTML = ''; return; }
+  const box = $('#ceP_' + b.dataset.id); if (!box) return;
+  if (S.ceFotos[b.dataset.id] && box.querySelector('img')) return verImagen(S.ceFotos[b.dataset.id], 'Certificado médico');
   b.disabled = true;
-  try { const r = await api('certFoto', { id: b.dataset.id }); box.innerHTML = '<a href="' + r.foto + '" target="_blank" rel="noopener"><img src="' + r.foto + '" alt="Certificado" style="max-width:100%;max-height:420px;object-fit:contain;border-radius:8px;background:#000"></a>'; }
-  catch (e) { toast(e.message, 5000); }
+  try { await ceCargarFoto(b.dataset.id); verImagen(S.ceFotos[b.dataset.id], 'Certificado médico'); }
+  catch (e) { box.innerHTML = ''; toast(e.message, 6000); }
   b.disabled = false;
 };
+ACT.ceZoom = b => { if (S.ceFotos[b.dataset.id]) verImagen(S.ceFotos[b.dataset.id], 'Certificado médico'); };
+ACT.ceFotoCerrar = b => { const box = $('#ceP_' + b.dataset.id); if (box) box.innerHTML = ''; };
+/* Visor a pantalla completa: la imagen se abre como archivo (no como link «data:», que Chrome bloquea en otra pestaña). */
+function verImagen(dataUrl, titulo) {
+  let url = dataUrl;
+  try { const m = String(dataUrl).match(/^data:([^;]+);base64,(.*)$/); if (m) { const bin = atob(m[2]); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); url = URL.createObjectURL(new Blob([u8], { type: m[1] })); } } catch (e) { }
+  const v = document.createElement('div');
+  v.id = 'visorImg';
+  v.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;gap:10px;padding:12px';
+  v.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;color:#fff"><b>' + esc(titulo || 'Imagen') + '</b><span class="row" style="gap:6px">' +
+    '<a class="btn sm" style="text-decoration:none;background:#fff" href="' + url + '" download="' + esc((titulo || 'imagen').replace(/[^\w\- ]+/g, '')) + '.jpg">⬇ Descargar</a>' +
+    '<a class="btn sm" style="text-decoration:none;background:#fff" href="' + url + '" target="_blank" rel="noopener">Abrir aparte</a>' +
+    '<button class="btn sm" id="visorCerrar" style="background:#fff">✕ Cerrar</button></span></div>' +
+    '<div style="flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center"><img src="' + url + '" alt="' + esc(titulo || '') + '" style="max-width:100%;height:auto;background:#fff;border-radius:6px;cursor:zoom-in"></div>';
+  const cerrar = () => { v.remove(); document.removeEventListener('keydown', tecla); if (url !== dataUrl) setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  const tecla = e => { if (e.key === 'Escape') cerrar(); };
+  v.querySelector('#visorCerrar').onclick = cerrar;
+  const img = v.querySelector('img');
+  img.onclick = () => { const z = img.style.maxWidth === 'none'; img.style.maxWidth = z ? '100%' : 'none'; img.style.cursor = z ? 'zoom-in' : 'zoom-out'; };
+  document.addEventListener('keydown', tecla);
+  document.body.appendChild(v);
+}
 ACT.ceDec = async function (b) {
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'revertir') { if (!confirm('¿Volver el certificado a pendiente? Deja de justificar esos días hasta que se apruebe de nuevo.')) return; return cqEnviar(b, 'certDecidir', { id: id, accion: 'revertir' }, 'Certificado vuelto a pendiente.'); }
@@ -2078,6 +2108,7 @@ ACT.ceDec = async function (b) {
   const box = $('#ceF_' + id); if (!box) return;
   b.disabled = true;
   try {
+    ceCargarFoto(id).catch(() => { });
     const r = await api('certDias', { id: id });
     const fila = d => '<label class="row small" style="justify-content:flex-start;gap:8px;padding:4px 0"><input type="checkbox" class="ceDia" value="' + d.fecha + '" style="width:20px;height:20px"' + ((d.elegido || (d.cargado && d.ausente)) ? ' checked' : '') + '><span><b>' + fechaCorta(d.fecha) + '</b>' + (d.ausente ? ' · <span style="color:var(--red)">ausente</span>' : ' · fichó') + (d.cargado ? ' · <span class="muted">día que cargó el empleado</span>' : '') + '</span></label>';
     box.innerHTML = '<div class="card stack" style="gap:6px;margin-top:6px"><b class="small">¿Qué día o días justifica el certificado?</b><span class="xs muted">Tildá los días según lo que dice el certificado. Se pagan con la jornada de su obra y se pierde el presentismo. Arriba, los días que faltó.</span>' +
