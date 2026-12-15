@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-14.2">
+<meta name="app-ver" content="2026-12-15.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -129,6 +129,16 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) { } }
 };
 const MODO_INI = new URLSearchParams(location.search).has('escritorio') ? 'escritorio' : 'celular';
+/* Identificador de esta instalación (no se borra al salir ni al reingresar): el sistema reconoce que es el mismo celular
+ * y lo deja volver a entrar sin pedido de cambio de celular. */
+const DEV = (() => {
+  let d = store.get('gvme_fichadas_dev');
+  if (!d) {
+    d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    store.set('gvme_fichadas_dev', d);
+  }
+  return d;
+})();
 let MODO = MODO_INI;
 const TK = 'gvme_fichadas_' + MODO_INI;
 /* Quien no ficha (Gerencia): en el celular ve lo mismo que en la PC, sin la pantalla de fichar. */
@@ -206,7 +216,7 @@ async function api(action, data, topeMs) {
   // Si el sistema no contesta, no se queda cargando para siempre: corta a los 40 s (90 s si manda una foto).
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const lim = setTimeout(() => ctl && ctl.abort(), topeMs || (data && data.foto ? 90000 : 40000));
-  try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: S.token }, data || {})), signal: ctl ? ctl.signal : undefined }); }
+  try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, token: S.token, dev: DEV }, data || {})), signal: ctl ? ctl.signal : undefined }); }
   catch (e) {
     clearTimeout(lim);
     // e.red: no llegó al sistema (sin señal o demora). La fichada se puede guardar en el celular y mandar después.
