@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-15.1">
+<meta name="app-ver" content="2026-12-17.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -578,8 +578,9 @@ ACT.fichar = async function (btn) {
     if (navigator.vibrate) navigator.vibrate(120);
     go('listo', { f: r.fichada, sinPedir: r.sinPedir || 0, spAnt: r.spAnt || 0, spExt: r.spExt || 0, corridoPosible: r.corridoPosible || 0, fin: (S.est && S.est.abierta && S.est.abierta.fin) || '', tarde: r.tarde || 0, inicio: r.inicio || '' });
   } catch (e) {
-    // Sin señal o el sistema no contestó: se guarda en el celular con la hora del toque y se manda sola después.
-    if (e.red && pos && MODO === 'celular') {
+    // Sin señal, el sistema no contestó o estaba ocupado: se guarda en el celular con la hora del toque y se manda sola después.
+    if ((e.red || e.code === 'OCUPADO') && pos && MODO === 'celular') {
+      if (e.code === 'OCUPADO') logFalla('ocupado', e.message + ' · quedó guardada en el celular');
       const e0 = S.est, nom = e0.proximo === 'out' && e0.abierta ? e0.abierta.obra : ((e0.obras.concat(e0.lejos || [], e0.sinGeo || []).find(o => o.id === obra) || {}).nombre || '');
       return guardarEnCola(e0.proximo, obra, motivo, pos, tToque, colaId, nom);
     }
@@ -880,7 +881,7 @@ function listoCola(p) {
   shell('<div class="circle" style="width:120px;height:120px;background:var(--amber-soft);color:#B57F00">' + ICO.clock + '</div>' +
     '<div class="center stack" style="gap:6px"><h1 class="h-display t-xl">' + tipo + ' GUARDADA</h1>' +
     '<div class="h-display" style="font-size:64px;color:var(--accent)">' + esc(f.hora) + '</div><div class="muted">' + (f.obra ? esc(f.obra) + ' · ' : '') + fechaCorta(f.fecha).toLowerCase() + '</div></div>' +
-    '<div class="card warn stack small" style="gap:6px"><b>Sin señal: quedó guardada en el celular</b><span>Se envía sola cuando vuelva la señal, con esta hora y esta ubicación. No hace falta que fiches de nuevo. Si podés, abrí la app más tarde con señal para que se mande.</span></div>' +
+    '<div class="card warn stack small" style="gap:6px"><b>No se pudo enviar ahora: quedó guardada en el celular</b><span>Se envía sola en cuanto haya señal y el sistema responda, con esta hora y esta ubicación. No hace falta que fiches de nuevo. Si podés, abrí la app más tarde con señal para que se mande.</span></div>' +
     '<div class="grow"></div>' +
     '<div class="grid2"><button class="btn" data-act="colaAhora">Enviar ahora</button><button class="btn" data-go="fichar">Volver</button></div>');
 }
