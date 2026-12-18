@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="theme-color" content="#346CB6">
-<meta name="app-ver" content="2026-12-17.1">
+<meta name="app-ver" content="2026-12-18.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichadas">
@@ -2239,7 +2239,7 @@ V.horasRes = async function () {
       '<div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-start"><input class="inp" id="hrB" placeholder="Buscar por nombre o legajo" value="' + esc(h.txt) + '" style="height:44px;max-width:300px">' +
       '<select class="inp" id="hrO" style="height:44px;max-width:300px"><option value="">Todas las obras</option>' + obras.map(o => '<option' + (o === h.obra ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>' +
       '<nav class="tabs" id="hrFs">' + fil + '</nav><div id="hrL"></div>' +
-      '<span class="xs muted">Tocá una persona para ver el detalle por día. «Equivalentes» = normales + 50 % × 1,5 + 100 % × 2. Las horas extra cuentan en fracciones de 15 min y las pendientes no suman hasta que se autorizan.</span>', nav);
+      '<span class="xs muted">Tocá una persona para ver el detalle por día. «Equivalentes» = normales + 50 % × 1,5 + 100 % × 2. Las horas cuentan en fracciones de 30 min (desde el 01/12/2026; antes, 15 min) y las pendientes no suman hasta que se autorizan. «Ajuste de Gerencia» = horas cargadas por Gerencia sin fichada.</span>', nav);
     $('#hrM').onchange = e => { if (!e.target.value) return; h.mes = e.target.value; if (h.q === 'c') h.q = '1'; [h.desde, h.hasta] = hrPeriodo(h.mes, h.q); go('horasRes'); };
     $('#hrB').oninput = e => { h.txt = e.target.value; hrLista(); };
     $('#hrO').onchange = e => { h.obra = e.target.value; hrLista(); };
@@ -2273,14 +2273,14 @@ function hrLista() {
   const filas = L.map(p => {
     const k = p.legajo, ab = !!h.abiertos[k];
     const det = ab ? '<tr><td colspan="11" style="background:var(--bg);padding:8px 14px">' + (p.detalle.length ? '<table class="tbl" style="font-size:13px"><thead><tr><th>Día</th><th>Obra</th><th>Entrada</th><th>Salida</th><th>Normales</th><th>50 %</th><th>100 %</th><th>Pendientes</th><th>Estado</th></tr></thead><tbody>' +
-      p.detalle.map(d => '<tr><td>' + fechaCorta(d.fecha) + '</td><td>' + esc(d.obra) + '</td><td>' + esc(d.entrada || '—') + '</td><td>' + esc(d.salida || (d.estado === 'en_curso' ? 'en obra' : '—')) + '</td><td>' + hN(d.normales) + '</td><td>' + hN(d.al50) + '</td><td>' + hN(d.al100) + '</td><td>' + (d.pendientes ? '<b style="color:var(--amber-text)">' + hN(d.pendientes) + '</b>' + (d.pedidos.length ? '<div class="xs muted">' + d.pedidos.map(esc).join('<br>') + '</div>' : '') : '—') + '</td><td>' + esc(HR_EST[d.estado] || d.estado || '') + '</td></tr>').join('') +
+      p.detalle.map(d => '<tr><td>' + fechaCorta(d.fecha) + '</td><td>' + esc(d.obra) + '</td><td>' + esc(d.entrada || '—') + '</td><td>' + esc(d.salida || (d.estado === 'en_curso' ? 'en obra' : '—')) + '</td><td>' + hN(d.normales) + '</td><td>' + hN(d.al50) + '</td><td>' + hN(d.al100) + '</td><td>' + (d.pendientes ? '<b style="color:var(--amber-text)">' + hN(d.pendientes) + '</b>' + (d.pedidos.length ? '<div class="xs muted">' + d.pedidos.map(esc).join('<br>') + '</div>' : '') : '—') + '</td><td>' + (d.estado === 'ajuste' ? '<b style="color:var(--amber-text)">Ajuste de Gerencia</b>' + (d.pedidos.length ? '<div class="xs muted">' + d.pedidos.map(esc).join('<br>') + '</div>' : '') : esc(HR_EST[d.estado] || d.estado || '')) + '</td></tr>').join('') +
       '</tbody></table>' : '<span class="muted small">Sin fichadas en el período.</span>') + '</td></tr>' : '';
     return '<tr style="cursor:pointer" data-act="hrAbrir" data-l="' + esc(k) + '"><td>' + esc(p.legajo) + '</td><td><b>' + (ab ? '▾ ' : '▸ ') + esc(p.nombre) + '</b>' + (p.activo ? '' : ' <span class="xs muted">(baja)</span>') + '</td><td>' + esc(p.categoria || '—') + '</td><td class="small">' + (p.obras.map(esc).join(', ') || '—') + '</td><td>' + (p.dias || '—') + '</td><td>' + hN(p.normales) + '</td><td>' + hN(p.al50) + '</td><td>' + hN(p.al100) + '</td><td><b>' + hN(p.equivalentes) + '</b></td><td>' + (p.pendientes ? '<b style="color:var(--amber-text)">' + hN(p.pendientes) + '</b>' : '—') + '</td><td>' + (p.sinSalida ? '<b style="color:var(--red)">' + p.sinSalida + '</b>' : '—') + '</td></tr>' + det;
   }).join('');
   $('#hrL').innerHTML = '<div class="tblwrap"><table class="tbl"><thead><tr><th>Legajo</th><th>Apellido y nombre</th><th>Categoría</th><th>Obras</th><th>Días</th><th>Normales</th><th>50&nbsp;%</th><th>100&nbsp;%</th><th>Equivalentes</th><th>Pendientes</th><th>Sin&nbsp;salida</th></tr></thead><tbody>' + filas +
     '<tr style="background:var(--bg)"><td></td><td><b>Total (' + L.length + ')</b></td><td></td><td></td><td></td><td><b>' + hN(t('normales')) + '</b></td><td><b>' + hN(t('al50')) + '</b></td><td><b>' + hN(t('al100')) + '</b></td><td><b>' + hN(t('equivalentes')) + '</b></td><td><b>' + hN(t('pendientes')) + '</b></td><td><b>' + (t('sinSalida') || '—') + '</b></td></tr></tbody></table></div>';
 }
-const HR_EST = { completo: 'Completa', sin_salida: 'Sin salida', en_curso: 'En obra', pendiente: 'Con pendientes' };
+const HR_EST = { completo: 'Completa', sin_salida: 'Sin salida', en_curso: 'En obra', pendiente: 'Con pendientes', ajuste: 'Ajuste de Gerencia' };
 ACT.hrAbrir = function (a) { const k = a.dataset.l; S.hr.abiertos[k] = !S.hr.abiertos[k]; hrLista(); };
 ACT.hrF = function (a) { S.hr.filtro = a.dataset.f; document.querySelectorAll('#hrFs a').forEach(x => x.classList.toggle('on', x === a)); hrLista(); };
 ACT.hrQ = function (a) {
